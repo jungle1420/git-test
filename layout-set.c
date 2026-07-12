@@ -265,6 +265,7 @@ layout_set_main_h(struct window *w)
 		wp = TAILQ_NEXT(wpmain, entry);
 		while (wp != NULL && !layout_cell_is_tiled(wp->layout_cell))
 			wp = TAILQ_NEXT(wp, entry);
+		layout_set_size(wp->layout_cell, sx, otherh, 0, 0);
 		TAILQ_INSERT_TAIL(&lcroot->cells, wp->layout_cell, entry);
 		wp->layout_cell->parent = lcroot;
 	} else {
@@ -362,6 +363,7 @@ layout_set_main_h_mirrored(struct window *w)
 		wp = TAILQ_NEXT(wpmain, entry);
 		while (wp != NULL && !layout_cell_is_tiled(wp->layout_cell))
 			wp = TAILQ_NEXT(wp, entry);
+		layout_set_size(wp->layout_cell, sx, otherh, 0, 0);
 		TAILQ_INSERT_HEAD(&lcroot->cells, wp->layout_cell, entry);
 		wp->layout_cell->parent = lcroot;
 	} else {
@@ -459,6 +461,7 @@ layout_set_main_v(struct window *w)
 		wp = TAILQ_NEXT(wpmain, entry);
 		while (wp != NULL && !layout_cell_is_tiled(wp->layout_cell))
 			wp = TAILQ_NEXT(wp, entry);
+		layout_set_size(wp->layout_cell, otherw, sy, 0, 0);
 		TAILQ_INSERT_TAIL(&lcroot->cells, wp->layout_cell, entry);
 		wp->layout_cell->parent = lcroot;
 	} else {
@@ -557,6 +560,7 @@ layout_set_main_v_mirrored(struct window *w)
 		wp = TAILQ_NEXT(wpmain, entry);
 		while (wp != NULL && !layout_cell_is_tiled(wp->layout_cell))
 			wp = TAILQ_NEXT(wp, entry);
+		layout_set_size(wp->layout_cell, otherw, sy, 0, 0);
 		TAILQ_INSERT_HEAD(&lcroot->cells, wp->layout_cell, entry);
 		wp->layout_cell->parent = lcroot;
 	} else {

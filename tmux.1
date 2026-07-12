@@ -1113,6 +1113,8 @@ The flags are:
 the client has an independent active pane
 .It ignore\-size
 the client does not affect the size of other clients
+.It new\-window\-layouts
+the client receives layouts in the new form rather than the old form
 .It no\-detach\-on\-destroy
 do not detach the client when the session it is attached to is destroyed if
 there are any other sessions
@@ -2686,14 +2688,14 @@ For example:
 .Bd -literal -offset indent
 $ tmux list\-windows
 0: ksh [159x48]
-    layout: bb62,159x48,0,0{79x48,0,0,79x48,80,0}
-$ tmux select\-layout \[aq]bb62,159x48,0,0{79x48,0,0,79x48,80,0}\[aq]
+    layout: aadd,v2:159x48+0+0{%0,0:79x48+0+0;%1,1:79x48+80+0}
+$ tmux select\-layout \[aq]aadd,v2:159x48+0+0{%0,0:79x48+0+0;%1,1:79x48+80+0}\[aq]
 .Ed
 .Pp
 .Nm
 automatically adjusts the size of the layout for the current window size.
-Note that a layout cannot be applied to a window with more panes than that
-from which the layout was originally defined.
+A layout in either form can be applied to a window with the same number or
+fewer panes; surplus layout cells are discarded.
 .Pp
 Commands related to windows and panes are as follows:
 .Bl -tag -width Ds
@@ -3396,6 +3398,16 @@ specifies the sort order: one of
 (time).
 .Fl r
 reverses the sort order.
+.Pp
+The layout of the window containing each pane may be included using the
+.Ql window_layout
+format variable.
+It is repeated for each pane from the same window.
+Its format is described under
+.Ic select\-layout .
+In control mode, it uses the old form unless the client has the
+.Ql new\-window\-layouts
+flag.
 .Tg lsw
 .It Xo Ic list\-windows
 .Op Fl ar
@@ -3431,6 +3443,15 @@ or
 (time).
 .Fl r
 reverses the sort order.
+.Pp
+The default format includes the layout of each window, also available with the
+.Ql window_layout
+format variable.
+The format is described under
+.Ic select\-layout .
+In control mode, the old form is used unless the client has the
+.Ql new\-window\-layouts
+flag.
 .Tg movep
 .It Xo Ic move\-pane
 .Op Fl bdfhMv
@@ -3947,6 +3968,43 @@ commands.
 applies the last set layout if possible (undoes the most recent layout change).
 .Fl E
 spreads the current pane and any panes next to it out evenly.
+.Pp
+.Ar layout\-name
+may be a layout description in either a new or old form, optionally beginning
+with a four-digit hexadecimal checksum and a comma.
+The new form is identified by
+.Ql v2:
+after the checksum, uses semicolons between cells, and begins pane cells with
+.Ql % .
+For example:
+.Bd -literal -offset indent
+7749,v2:120x40+0+0{%0,1:60x40+0+0;%1,2:59x40+61+0;%2,0:28x8+11+6:f}
+.Ed
+.Pp
+The old form has no
+.Ql v2:
+prefix, uses commas, and does not include z-indexes or flags.
+For example:
+.Bd -literal -offset indent
+89f5,80x24,0,0{39x24,0,0,0,40x24,40,0,1}
+.Ed
+.Pp
+Outside control mode,
+.Ql window_layout
+and
+.Ql window_visible_layout
+generate the new form with a checksum.
+In control mode, they generate the old form by default; a client with the
+.Ql new\-window\-layouts
+flag receives the new form instead.
+.Ic list\-windows
+uses
+.Ql window_layout
+for the layout in its default output.
+.Pp
+A layout description is a snapshot, not a complete saved session.
+It rearranges existing panes in the target window but does not create panes or
+windows.
 .Tg selectp
 .It Xo Ic select\-pane
 .Op Fl DdeLlMmRUZ
@@ -7273,7 +7331,7 @@ The following variables are available, where appropriate:
 .It Li "window_id" Ta "" Ta "Unique window ID"
 .It Li "window_index" Ta "#I" Ta "Index of window"
 .It Li "window_last_flag" Ta "" Ta "1 if window is the last used"
-.It Li "window_layout" Ta "" Ta "Window layout description, ignoring zoomed window panes"
+.It Li "window_layout" Ta "" Ta "Window layout description (old form by default in control mode)"
 .It Li "window_linked" Ta "" Ta "1 if window is linked across sessions"
 .It Li "window_linked_sessions" Ta "" Ta "Number of sessions this window is linked to"
 .It Li "window_linked_sessions_list" Ta "" Ta "List of sessions this window is linked to"
@@ -7288,7 +7346,7 @@ The following variables are available, where appropriate:
 .It Li "window_silence_flag" Ta "" Ta "1 if window has silence alert"
 .It Li "window_stack_index" Ta "" Ta "Index in session most recent stack"
 .It Li "window_start_flag" Ta "" Ta "1 if window has the lowest index"
-.It Li "window_visible_layout" Ta "" Ta "Window layout description, respecting zoomed window panes"
+.It Li "window_visible_layout" Ta "" Ta "Visible window layout description (old form by default in control mode)"
 .It Li "window_width" Ta "" Ta "Width of window"
 .It Li "window_zoomed_flag" Ta "" Ta "1 if window is zoomed"
 .It Li "wrap_flag" Ta "" Ta "Pane wrap flag"
@@ -8835,6 +8893,9 @@ The window's visible layout is
 .Ar window\-visible\-layout
 and the window flags are
 .Ar window\-flags .
+The layouts use the old form unless the client has the
+.Ql new\-window\-layouts
+flag, in which case they use the new form.
 .It Ic %message Ar message
 A message sent with the
 .Ic display\-message

@@ -19,6 +19,7 @@
 #include <sys/types.h>
 
 #include <stdlib.h>
+#include <string.h>
 
 #include "tmux.h"
 
@@ -76,9 +77,25 @@ cmd_select_layout_exec(struct cmd *self, struct cmdq_item *item)
 	struct winlink		*wl = target->wl;
 	struct window		*w = wl->window;
 	struct window_pane	*wp = target->wp;
+	struct layout_prepared	*prepared = NULL;
 	const char		*layoutname;
 	char			*oldlayout, *cause;
 	int			 next, previous, layout;
+
+	if (cmd_get_entry(self) == &cmd_select_layout_entry &&
+	    args_count(args) != 0 && !args_has(args, 'E') &&
+	    !args_has(args, 'n') && !args_has(args, 'o') &&
+	    !args_has(args, 'p')) {
+		layoutname = args_string(args, 0);
+		if (layout_set_lookup(layoutname) == -1) {
+			prepared = layout_prepare(w, layoutname, &cause);
+			if (prepared == NULL) {
+				cmdq_error(item, "%s: %s", cause, layoutname);
+				free(cause);
+				return (CMD_RETURN_ERROR);
+			}
+		}
+	}
 
 	server_unzoom_window(w);
 
@@ -124,11 +141,16 @@ cmd_select_layout_exec(struct cmd *self, struct cmdq_item *item)
 	}
 
 	if (layoutname != NULL) {
-		if (layout_parse(w, layoutname, &cause) == -1) {
-			cmdq_error(item, "%s: %s", cause, layoutname);
-			free(cause);
-			goto error;
+		if (prepared == NULL) {
+			prepared = layout_prepare(w, layoutname, &cause);
+			if (prepared == NULL) {
+				cmdq_error(item, "%s: %s", cause, layoutname);
+				free(cause);
+				goto error;
+			}
 		}
+		layout_apply_prepared(w, prepared);
+		prepared = NULL;
 		goto changed;
 	}
 
@@ -143,6 +165,7 @@ changed:
 	return (CMD_RETURN_NORMAL);
 
 error:
+	layout_free_prepared(prepared);
 	free(w->old_layout);
 	w->old_layout = oldlayout;
 	return (CMD_RETURN_ERROR);
