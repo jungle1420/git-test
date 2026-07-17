@@ -1192,6 +1192,8 @@ struct window_mode {
 	void		 (*formats)(struct window_mode_entry *,
 			     struct format_tree *);
 	struct screen	*(*get_screen)(struct window_mode_entry *);
+	int		 (*is_cursor_line)(struct window_mode_entry *,
+			     struct screen *, u_int);
 };
 
 /* Active window mode. */
@@ -1355,6 +1357,11 @@ struct window_pane {
 	struct grid_cell cached_active_gc;
 	u_int		 cached_dim;
 	u_int		 cached_active_dim;
+	struct grid_cell cached_cursor_gc;
+	struct grid_cell cached_active_cursor_gc;
+	u_int		 cached_cursor_dim;
+	u_int		 cached_active_cursor_dim;
+	int		 cached_cursor_style;
 	struct colour_palette palette;
 	enum client_theme last_theme;
 	struct style_line_entry border_status_line;
@@ -2957,6 +2964,9 @@ void	tty_draw_images(struct client *, struct window_pane *);
 #endif
 void	tty_cmd_syncstart(struct tty *, const struct tty_ctx *);
 void	tty_default_colours(struct grid_cell *, struct window_pane *, u_int *);
+void	tty_default_colours_line(struct grid_cell *, struct window_pane *,
+	    struct screen *, u_int, u_int *);
+int	tty_window_style_has_cursor_line(struct window_pane *);
 
 /* tty-term.c */
 extern struct tty_terms tty_terms;

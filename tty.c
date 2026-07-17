@@ -3119,15 +3119,18 @@ tty_window_default_style(struct grid_cell *gc, struct window_pane *wp)
 static void
 tty_style_changed(struct window_pane *wp)
 {
-	struct options		*oo = wp->options;
-	struct format_tree	*ft;
-	struct style		*sy;
+	struct options			*oo = wp->options;
+	struct window_mode_entry	*wme = TAILQ_FIRST(&wp->modes);
+	struct format_tree		*ft;
+	struct style			*sy;
 
 	log_debug("%%%u: style changed", wp->id);
 	wp->flags &= ~PANE_STYLECHANGED;
 
 	ft = format_create(NULL, NULL, FORMAT_PANE|wp->id, FORMAT_NOJOBS);
 	format_defaults(ft, NULL, NULL, NULL, wp);
+	if (wme != NULL && wme->mode->is_cursor_line != NULL)
+		format_add(ft, "is_cursor_line", "0");
 
 	tty_window_default_style(&wp->cached_active_gc, wp);
 	sy = style_add(&wp->cached_active_gc, oo, "window-active-style", ft);
@@ -3137,31 +3140,106 @@ tty_style_changed(struct window_pane *wp)
 	sy = style_add(&wp->cached_gc, oo, "window-style", ft);
 	wp->cached_dim = sy->dim;
 
+	memcpy(&wp->cached_active_cursor_gc, &wp->cached_active_gc,
+	    sizeof wp->cached_active_cursor_gc);
+	memcpy(&wp->cached_cursor_gc, &wp->cached_gc,
+	    sizeof wp->cached_cursor_gc);
+	wp->cached_active_cursor_dim = wp->cached_active_dim;
+	wp->cached_cursor_dim = wp->cached_dim;
+	wp->cached_cursor_style = 0;
+
+	if (wme != NULL && wme->mode->is_cursor_line != NULL) {
+		format_add(ft, "is_cursor_line", "1");
+
+		tty_window_default_style(&wp->cached_active_cursor_gc, wp);
+		sy = style_add(&wp->cached_active_cursor_gc, oo,
+		    "window-active-style", ft);
+		wp->cached_active_cursor_dim = sy->dim;
+
+		tty_window_default_style(&wp->cached_cursor_gc, wp);
+		sy = style_add(&wp->cached_cursor_gc, oo, "window-style", ft);
+		wp->cached_cursor_dim = sy->dim;
+
+		/* Only fg, bg and dim are applied, so only compare those. */
+		if (wp->cached_active_cursor_gc.fg != wp->cached_active_gc.fg ||
+		    wp->cached_active_cursor_gc.bg != wp->cached_active_gc.bg ||
+		    wp->cached_cursor_gc.fg != wp->cached_gc.fg ||
+		    wp->cached_cursor_gc.bg != wp->cached_gc.bg ||
+		    wp->cached_active_cursor_dim != wp->cached_active_dim ||
+		    wp->cached_cursor_dim != wp->cached_dim)
+			wp->cached_cursor_style = 1;
+	}
+
 	format_free(ft);
+}
+
+static void
+tty_default_colours_cursor(struct grid_cell *gc, struct window_pane *wp,
+    int cursor_line, u_int *dim)
+{
+	struct grid_cell	*active_gc, *inactive_gc;
+	u_int			 active_dim, inactive_dim;
+
+	if (wp->flags & PANE_STYLECHANGED)
+		tty_style_changed(wp);
+
+	if (cursor_line) {
+		active_gc = &wp->cached_active_cursor_gc;
+		inactive_gc = &wp->cached_cursor_gc;
+		active_dim = wp->cached_active_cursor_dim;
+		inactive_dim = wp->cached_cursor_dim;
+	} else {
+		active_gc = &wp->cached_active_gc;
+		inactive_gc = &wp->cached_gc;
+		active_dim = wp->cached_active_dim;
+		inactive_dim = wp->cached_dim;
+	}
+
+	memcpy(gc, &grid_default_cell, sizeof *gc);
+	if (wp == wp->window->active && active_gc->fg != 8)
+		gc->fg = active_gc->fg;
+	else
+		gc->fg = inactive_gc->fg;
+	if (wp == wp->window->active && active_gc->bg != 8)
+		gc->bg = active_gc->bg;
+	else
+		gc->bg = inactive_gc->bg;
+
+	if (dim != NULL) {
+		if (wp == wp->window->active)
+			*dim = active_dim;
+		else
+			*dim = inactive_dim;
+	}
 }
 
 void
 tty_default_colours(struct grid_cell *gc, struct window_pane *wp, u_int *dim)
 {
+	tty_default_colours_cursor(gc, wp, 0, dim);
+}
+
+void
+tty_default_colours_line(struct grid_cell *gc, struct window_pane *wp,
+    struct screen *s, u_int py, u_int *dim)
+{
+	struct window_mode_entry	*wme = TAILQ_FIRST(&wp->modes);
+	int				 cursor_line = 0;
+
 	if (wp->flags & PANE_STYLECHANGED)
-		tty_style_changed (wp);
+		tty_style_changed(wp);
+	if (wp->cached_cursor_style && wme != NULL &&
+	    wme->mode->is_cursor_line != NULL)
+		cursor_line = wme->mode->is_cursor_line(wme, s, py);
+	tty_default_colours_cursor(gc, wp, cursor_line, dim);
+}
 
-	memcpy(gc, &grid_default_cell, sizeof *gc);
-	if (wp == wp->window->active && wp->cached_active_gc.fg != 8)
-		gc->fg = wp->cached_active_gc.fg;
-	else
-		gc->fg = wp->cached_gc.fg;
-	if (wp == wp->window->active && wp->cached_active_gc.bg != 8)
-		gc->bg = wp->cached_active_gc.bg;
-	else
-		gc->bg = wp->cached_gc.bg;
-
-	if (dim != NULL) {
-		if (wp == wp->window->active)
-			*dim = wp->cached_active_dim;
-		else
-			*dim = wp->cached_dim;
-	}
+int
+tty_window_style_has_cursor_line(struct window_pane *wp)
+{
+	if (wp->flags & PANE_STYLECHANGED)
+		tty_style_changed(wp);
+	return (wp->cached_cursor_style);
 }
 
 void
