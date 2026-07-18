@@ -59,6 +59,8 @@ static void	window_copy_refresh_stop(struct window_mode_entry *);
 static void	window_copy_style_changed(struct window_mode_entry *);
 static void	window_copy_set_line_numbers1(struct window_mode_entry *, int,
 		    int);
+static int	window_copy_is_cursor_line(struct window_mode_entry *,
+		    struct screen *, u_int);
 static int	window_copy_line_number_mode(struct window_mode_entry *);
 static int	window_copy_line_number_is_absolute(struct window_mode_entry *);
 static int	window_copy_line_numbers_active(struct window_mode_entry *);
@@ -184,7 +186,8 @@ const struct window_mode window_copy_mode = {
 	.key_table = window_copy_key_table,
 	.command = window_copy_command,
 	.formats = window_copy_formats,
-	.get_screen = window_copy_get_screen
+	.get_screen = window_copy_get_screen,
+	.is_cursor_line = window_copy_is_cursor_line
 };
 
 const struct window_mode window_view_mode = {
@@ -197,7 +200,8 @@ const struct window_mode window_view_mode = {
 	.key_table = window_copy_key_table,
 	.command = window_copy_command,
 	.formats = window_copy_formats,
-	.get_screen = window_copy_get_screen
+	.get_screen = window_copy_get_screen,
+	.is_cursor_line = window_copy_is_cursor_line
 };
 
 enum {
@@ -1180,6 +1184,15 @@ window_copy_get_screen(struct window_mode_entry *wme)
 	struct window_copy_mode_data	*data = wme->data;
 
 	return (data->backing);
+}
+
+static int
+window_copy_is_cursor_line(struct window_mode_entry *wme, struct screen *s,
+    u_int py)
+{
+	struct window_copy_mode_data	*data = wme->data;
+
+	return (s == &data->screen && py == data->cy);
 }
 
 static void
@@ -5596,6 +5609,11 @@ window_copy_update_cursor(struct window_mode_entry *wme, u_int cx, u_int cy)
 		screen_write_stop(&ctx);
 		return;
 	}
+	if (old_cy != data->cy && tty_window_style_has_cursor_line(wp)) {
+		window_copy_redraw_lines(wme, old_cy, 1);
+		window_copy_redraw_lines(wme, data->cy, 1);
+		return;
+	}
 	if (old_cx == screen_size_x(s))
 		window_copy_redraw_lines(wme, old_cy, 1);
 	if (data->cx == screen_size_x(s))
@@ -6797,6 +6815,10 @@ window_copy_scroll_up(struct window_mode_entry *wme, u_int ny)
 	if (data->searchmark != NULL && !data->timeout)
 		window_copy_search_marks(wme, NULL, data->searchregex, 1);
 	window_copy_update_selection_view(wme, 0, 0);
+	if (tty_window_style_has_cursor_line(wp)) {
+		window_copy_redraw_screen(wme);
+		return;
+	}
 	if (window_copy_line_numbers_active(wme)) {
 		if (window_copy_line_number_mode(wme) !=
 		    WINDOW_COPY_LINE_NUMBERS_ABSOLUTE) {
@@ -6864,6 +6886,10 @@ window_copy_scroll_down(struct window_mode_entry *wme, u_int ny)
 	if (data->searchmark != NULL && !data->timeout)
 		window_copy_search_marks(wme, NULL, data->searchregex, 1);
 	window_copy_update_selection_view(wme, 0, 0);
+	if (tty_window_style_has_cursor_line(wp)) {
+		window_copy_redraw_screen(wme);
+		return;
+	}
 	if (window_copy_line_numbers_active(wme)) {
 		if (window_copy_line_number_mode(wme) !=
 		    WINDOW_COPY_LINE_NUMBERS_ABSOLUTE) {

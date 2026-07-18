@@ -775,6 +775,12 @@ window_redraw_active_switch(struct window *w, struct window_pane *wp)
 			wp->flags |= PANE_REDRAW;
 		else if (wp->cached_dim != wp->cached_active_dim)
 			wp->flags |= PANE_REDRAW;
+		else if (!grid_cells_look_equal(&wp->cached_cursor_gc,
+		    &wp->cached_active_cursor_gc))
+			wp->flags |= PANE_REDRAW;
+		else if (wp->cached_cursor_dim !=
+		    wp->cached_active_cursor_dim)
+			wp->flags |= PANE_REDRAW;
 		else {
 			c1 = window_pane_get_palette(wp, gc1->fg);
 			c2 = window_pane_get_palette(wp, gc2->fg);
@@ -1653,7 +1659,8 @@ window_pane_set_mode(struct window_pane *wp, struct window_pane *swp,
 	wme->kill = args != NULL ? args_has(args, 'k') : 0;
 	wp->screen = wme->screen;
 
-	wp->flags |= (PANE_REDRAW|PANE_REDRAWSCROLLBAR|PANE_CHANGED);
+	wp->flags |= (PANE_REDRAW|PANE_REDRAWSCROLLBAR|PANE_CHANGED|
+	    PANE_STYLECHANGED);
 	layout_fix_panes(w, NULL);
 
 	server_redraw_window_borders(wp->window);
@@ -1696,7 +1703,8 @@ window_pane_reset_mode(struct window_pane *wp)
 	}
 	name = (next == NULL ? NULL : next->mode->name);
 
-	wp->flags |= (PANE_REDRAW|PANE_REDRAWSCROLLBAR|PANE_CHANGED);
+	wp->flags |= (PANE_REDRAW|PANE_REDRAWSCROLLBAR|PANE_CHANGED|
+	    PANE_STYLECHANGED);
 	layout_fix_panes(w, NULL);
 
 	server_redraw_window_borders(wp->window);

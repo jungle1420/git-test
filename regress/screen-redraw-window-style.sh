@@ -74,4 +74,27 @@ $TMUX2 splitw -h "$C" || exit 1
 $TMUX2 selectp -t0 || exit 1
 compare window-style-active
 
+# In copy mode, window styles can use is_cursor_line.
+new_scene
+$TMUX2 setw window-style default || exit 1
+$TMUX2 setw window-active-style \
+	'#{?is_cursor_line,bg=blue,default}' || exit 1
+$TMUX2 copy-mode || exit 1
+$TMUX2 send -X history-top || exit 1
+compare window-style-cursor-line
+$TMUX2 send -X cursor-down || exit 1
+compare window-style-cursor-line-moved
+
+# is_cursor_line works in window-style too and follows the active pane.
+new_scene
+$TMUX2 setw window-style '#{?is_cursor_line,bg=green,default}' || exit 1
+$TMUX2 setw window-active-style \
+	'#{?is_cursor_line,bg=blue,default}' || exit 1
+$TMUX2 copy-mode || exit 1
+$TMUX2 send -X history-top || exit 1
+$TMUX2 splitw -h "$C" || exit 1
+compare window-style-cursor-line-inactive
+$TMUX2 selectp -t0 || exit 1
+compare window-style-cursor-line-switched
+
 exit 0
